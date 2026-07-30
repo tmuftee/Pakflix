@@ -1,11 +1,16 @@
 # Pakflix
 
 A [Stremio](https://www.stremio.com/) catalog addon that surfaces **trending
-Pakistani movies and TV shows**. It scrapes IMDb's advanced title search
-(filtered to `country_of_origin=PK`, sorted by popularity/"MOVIEmeter") to
-build two catalogs, then enriches each title with full metadata (poster,
-description, cast, genres) from [Cinemeta](https://github.com/Stremio/stremio-addon-sdk),
-Stremio's own open metadata service, so the addon works standalone.
+Pakistani movies and TV shows**. It uses [TMDB](https://www.themoviedb.org/)'s
+official `/discover` API (filtered to `with_origin_country=PK`, sorted by
+popularity) as the primary source, and supplements it with an IMDb scrape
+(`country_of_origin=PK`, sorted by "MOVIEmeter") to fill in Pakistani TV
+dramas that TMDB's catalog tends to be thin on. Every title is normalized
+down to its IMDb ID and enriched with full metadata (poster, description,
+cast, genres) from [Cinemeta](https://github.com/Stremio/stremio-addon-sdk),
+Stremio's own open metadata service, so results stay compatible with the
+rest of the Stremio ecosystem (stream addons like Torrentio key off IMDb
+IDs) and the addon works standalone.
 
 ## Catalogs
 
@@ -14,16 +19,23 @@ Stremio's own open metadata service, so the addon works standalone.
 
 ## How it works
 
-1. `src/scraper.js` fetches `https://www.imdb.com/search/title/` with
+1. `src/tmdb.js` calls TMDB's `/discover/movie` and `/discover/tv` with
+   `with_origin_country=PK&sort_by=popularity.desc`, then resolves each
+   result's IMDb ID via TMDB's `external_ids` endpoint. This is the primary,
+   reliable source and only runs if a TMDB credential is configured (see
+   below); if not, the addon transparently falls back to IMDb-only.
+2. `src/scraper.js` fetches `https://www.imdb.com/search/title/` with
    `title_type=feature|tv_series&country_of_origin=PK&sort=moviemeter,asc`
    and parses the result list with `cheerio` into `{ imdbId, name, year,
-   poster, imdbRating }`.
-2. `src/cache.js` caches each catalog's scrape result in memory for 6 hours
-   (`TRENDING_CACHE_TTL` env var, in seconds) so IMDb isn't hit on every
-   catalog request, and stale data is served if a re-scrape fails.
-3. `src/addon.js` wires the scraper into a `stremio-addon-sdk`
+   poster, imdbRating }`. This runs unconditionally and its results are
+   merged in after TMDB's, de-duplicated by IMDb ID, to catch dramas TMDB
+   is missing.
+3. `src/cache.js` caches each catalog's merged result in memory for 6 hours
+   (`TRENDING_CACHE_TTL` env var, in seconds) so neither source is hit on
+   every catalog request, and stale data is served if a re-fetch fails.
+4. `src/addon.js` wires everything into a `stremio-addon-sdk`
    `addonBuilder`, exposing `catalog` and `meta` resources.
-4. `src/cinemeta.js` fills in full details (description, cast, background
+5. `src/cinemeta.js` fills in full details (description, cast, background
    art, etc.) for the meta/detail view via Cinemeta's public JSON API,
    keyed by the same IMDb ID.
 
@@ -45,10 +57,16 @@ stremio://127.0.0.1:7000/manifest.json
 
 ## Configuration
 
-| Env var                | Default | Description                                   |
-| ----------------------- | ------- | ---------------------------------------------- |
-| `PORT`                  | `7000`  | HTTP port the addon server listens on          |
-| `TRENDING_CACHE_TTL`    | `21600` | Seconds to cache each scraped catalog (6h)     |
+| Env var                | Default | Description                                                          |
+| ----------------------- | ------- | ---------------------------------------------------------------------- |
+| `PORT`                  | `7000`  | HTTP port the addon server listens on                                |
+| `TRENDING_CACHE_TTL`    | `21600` | Seconds to cache each merged catalog (6h)                            |
+| `TMDB_API_KEY`          | unset   | TMDB v3 API key. Enables the TMDB source when set.                   |
+| `TMDB_ACCESS_TOKEN`     | unset   | TMDB v4 read access token (Bearer auth). Takes priority over the key. |
+
+Get a free TMDB key/token at https://www.themoviedb.org/settings/api (no
+approval wait for the v3 API key). Without either one set, the addon still
+works, it just falls back to IMDb-only.
 
 ## Deploying
 
