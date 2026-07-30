@@ -70,9 +70,18 @@ works, it just falls back to IMDb-only.
 
 ## Deploying
 
-This is a plain Node.js HTTP server, so it can be deployed anywhere that
-runs Node (Render, Fly.io, Railway, a VPS, etc.) — just set `PORT` and run
-`npm start`. Once deployed, install it in Stremio using
+### Vercel (free tier)
+
+The repo already includes `api/index.js` and `vercel.json`, which adapt the
+addon to Vercel's serverless model using `stremio-addon-sdk`'s built-in
+`getRouter` (the same pattern documented in the SDK's own deployment guide,
+`node_modules/stremio-addon-sdk/docs/deploying/now.md`). See the step-by-step
+guide below.
+
+### Anywhere else (long-running Node process)
+
+For a plain Node.js host (Render, Fly.io, Railway, a VPS, etc.) — just set
+`PORT` and run `npm start`. Once deployed, install it in Stremio using
 `https://<your-domain>/manifest.json`.
 
 ## Notes & caveats
@@ -85,3 +94,8 @@ runs Node (Render, Fly.io, Railway, a VPS, etc.) — just set `PORT` and run
 - This project scrapes a public web page for personal/educational use.
   Scraping is subject to IMDb's Conditions of Use — review them before
   deploying this publicly or at scale.
+- On Vercel, `src/cache.js`'s in-memory cache only lives as long as a given
+  serverless instance stays warm — it isn't shared across concurrent
+  invocations and resets on cold starts. That's fine here (worst case is an
+  extra scrape), but don't rely on it for anything that needs a durable
+  cache.
