@@ -1,5 +1,6 @@
 const axios = require('axios');
 const cheerio = require('cheerio');
+const { recentCutoffDate } = require('./recency');
 
 const IMDB_SEARCH_URL = 'https://www.imdb.com/search/title/';
 
@@ -73,7 +74,11 @@ async function fetchTrending(type, { count = 100 } = {}) {
     throw new Error(`Unsupported catalog type: ${type}`);
   }
 
-  const url = `${IMDB_SEARCH_URL}?title_type=${titleType}&country_of_origin=PK&sort=moviemeter,asc&count=${count}`;
+  // Same recency window as the TMDB source - without it, MOVIEmeter surfaces
+  // old titles with a sustained/nostalgic fanbase alongside genuinely
+  // trending ones.
+  const releaseDateFrom = recentCutoffDate();
+  const url = `${IMDB_SEARCH_URL}?title_type=${titleType}&country_of_origin=PK&release_date=${releaseDateFrom},&sort=moviemeter,asc&count=${count}`;
   const { data: html } = await axios.get(url, { headers: HEADERS, timeout: 15000 });
 
   const $ = cheerio.load(html);

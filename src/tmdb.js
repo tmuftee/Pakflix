@@ -1,4 +1,5 @@
 const axios = require('axios');
+const { recentCutoffDate } = require('./recency');
 
 const TMDB_BASE = 'https://api.themoviedb.org/3';
 const TMDB_IMAGE_BASE = 'https://image.tmdb.org/t/p/w500';
@@ -62,13 +63,19 @@ async function fetchTrending(type, { limit = 40 } = {}) {
     throw new Error(`Unsupported catalog type: ${type}`);
   }
 
+  // Restrict to recent releases *before* ranking by popularity, so an old
+  // title with a sustained/nostalgic fanbase doesn't crowd out this year's
+  // trending titles.
+  const dateParam = mediaType === 'movie' ? 'primary_release_date.gte' : 'first_air_date.gte';
+
   const http = client();
   const { data } = await http.get(`/discover/${mediaType}`, {
     params: {
       with_origin_country: 'PK',
       sort_by: 'popularity.desc',
       include_adult: false,
-      page: 1
+      page: 1,
+      [dateParam]: recentCutoffDate()
     }
   });
 

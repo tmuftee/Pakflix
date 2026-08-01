@@ -63,10 +63,22 @@ stremio://127.0.0.1:7000/manifest.json
 | `TRENDING_CACHE_TTL`    | `21600` | Seconds to cache each merged catalog (6h)                            |
 | `TMDB_API_KEY`          | unset   | TMDB v3 API key. Enables the TMDB source when set.                   |
 | `TMDB_ACCESS_TOKEN`     | unset   | TMDB v4 read access token (Bearer auth). Takes priority over the key. |
+| `TRENDING_YEARS_BACK`   | `3`     | Only include titles released/first-aired within this many years.     |
 
 Get a free TMDB key/token at https://www.themoviedb.org/settings/api (no
 approval wait for the v3 API key). Without either one set, the addon still
 works, it just falls back to IMDb-only.
+
+`TRENDING_YEARS_BACK` exists because both TMDB's `popularity` and IMDb's
+`MOVIEmeter` rank by current interest, not recency — an old title with a
+sustained or nostalgic fanbase can outrank something that came out this
+month. Both sources are filtered to only consider titles released (or, for
+TV, first aired) within this window before being ranked, so the catalogs
+read as "trending now" instead of "popular of all time". Raise it (e.g. `5`)
+if you'd rather see more results at the cost of some older titles creeping
+back in — this also affects long-running dramas that started airing before
+the window, since the filter looks at the *first* air date, not whether the
+show is still active.
 
 ## Deploying
 
